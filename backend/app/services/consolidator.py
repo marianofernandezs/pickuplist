@@ -2,11 +2,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
-
 
 @dataclass(frozen=True)
 class ConsolidatedProduct:
@@ -19,13 +14,6 @@ class ConsolidatedProduct:
 def _normalize_description(text: str) -> str:
     upper = text.upper().strip()
     return re.sub(r"\s+", " ", upper)
-
-
-def consolidate_products(db: Session) -> list[ConsolidatedProduct]:
-    from app.models.entities import ProductCandidate
-
-    rows = db.query(ProductCandidate).all()
-    return consolidate_product_rows(rows)
 
 
 def consolidate_product_rows(rows) -> list[ConsolidatedProduct]:

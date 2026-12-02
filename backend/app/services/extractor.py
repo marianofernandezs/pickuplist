@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import Any
 
 import fitz
 import pdfplumber
@@ -11,10 +11,6 @@ from app.services.classifier import detect_sku, parse_quantity_cell
 from app.services.document_summary import DocumentSummary, extract_document_summary
 from app.services.registro_interno_parser import parseRegistroInternoBuffer
 from app.services.quantity_validation import InvalidProductQuantity, validate_integer_quantity
-
-if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
-    from app.models.entities import SourceFile
 
 REGISTRO_SKU_PATTERN = re.compile(r"^(?:BODEGA[A-Z0-9]+|LOCAL[A-Z0-9]+)\b", re.IGNORECASE)
 REGISTRO_QUANTITY_PATTERN = re.compile(
@@ -455,42 +451,3 @@ def extract_pdf(path: str | Path) -> PdfExtraction:
         raise exc.for_document(path.name) from exc
 
     return PdfExtraction(products, summary, page_count, not has_selectable_text, lines_by_page)
-
-
-def parse_pdf(db: Session, source_file: SourceFile) -> list[ParsedProduct]:
-    """Compatibility adapter that persists the database-free extraction result."""
-    from app.models.entities import ExtractedLine, ProductCandidate, SourceDocumentMetadata
-
-    result = extract_pdf(source_file.stored_path)
-    metadata = db.get(SourceDocumentMetadata, source_file.id)
-    if metadata is None:
-        metadata = SourceDocumentMetadata(source_file_id=source_file.id)
-    metadata.document_number = result.summary.number
-    metadata.payment_condition = result.summary.payment_condition
-    db.add(metadata)
-    source_file.page_count = result.page_count
-    for page_number, lines in enumerate(result.lines_by_page, start=1):
-        for block_index, line in enumerate(lines):
-            db.add(ExtractedLine(source_file_id=source_file.id, page_number=page_number,
-                                 block_index=block_index, raw_text=line))
-    db.flush()
-    for product in result.products:
-        db.add(
-            ProductCandidate(
-                source_file_id=source_file.id,
-                page_number=product.page_number,
-                line_id=None,
-                sku=product.sku,
-                description_exact=product.descripcion_exacta,
-                quantity=product.cantidad,
-                unit=product.unit,
-                presentation=product.tipo_presentacion.lower(),
-                observations=product.observations,
-            )
-        )
-
-    source_file.requires_ocr = result.requires_ocr
-    source_file.status = "processed" if not result.requires_ocr else "requires_ocr"
-    db.add(source_file)
-    db.commit()
-    return result.products

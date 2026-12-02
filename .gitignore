@@ -2,22 +2,22 @@
 __pycache__/
 *.pyc
 backend/.venv/
+backend/.uv-cache/
 backend/.pycache/
+backend/*.egg-info/
+# Datos locales de la antigua versión web (pueden borrarse)
 backend/uploads/
 backend/outputs/
 backend/vige.db
 backend/.env
-backend/*.egg-info/
-
-# Node
-frontend/node_modules/
-frontend/.next/
-frontend/.env.local
-frontend/.env*.local
-frontend/*.tsbuildinfo
 
 # OS
 .DS_Store
 
-# Docker compose env
+# Desktop build artifacts and local exports
+/dist/
+/build/
+/output/
+
+# Entornos locales
 .env
