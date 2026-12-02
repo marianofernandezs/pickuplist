@@ -4,13 +4,8 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
-from typing import TYPE_CHECKING
 
 import fitz
-
-if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
 
 
 @dataclass(frozen=True)
@@ -184,33 +179,3 @@ def extract_document_summary(document: fitz.Document) -> DocumentSummary:
     if summary.payment_condition == 'registro interno stock':
         return summary
     return DocumentSummary(summary.number, extract_payment_condition(document))
-
-
-def collect_document_summaries(db: Session) -> list[DocumentSummary]:
-    from app.models.entities import ExtractedLine, SourceDocumentMetadata, SourceFile
-
-    sources = db.query(SourceFile).filter(SourceFile.status == 'processed').order_by(
-        SourceFile.created_at, SourceFile.id,
-    ).all()
-    cached = {row.source_file_id: row for row in db.query(SourceDocumentMetadata).all()}
-    missing_ids = [source.id for source in sources if source.id not in cached]
-    rows = db.query(ExtractedLine).filter(ExtractedLine.source_file_id.in_(missing_ids)).order_by(
-        ExtractedLine.source_file_id, ExtractedLine.page_number, ExtractedLine.block_index, ExtractedLine.id,
-    ).all()
-    by_source: dict[int, list[str]] = {}
-    for row in rows:
-        by_source.setdefault(row.source_file_id, []).extend(row.raw_text.splitlines())
-    summaries = []
-    for source in sources:
-        metadata = cached.get(source.id)
-        if metadata is not None:
-            summaries.append(DocumentSummary(metadata.document_number, metadata.payment_condition))
-            continue
-        # Legacy uploads have no cached metadata. Re-read their PDF when it is
-        # available, falling back to persisted lines if it was removed.
-        try:
-            with fitz.open(Path(source.stored_path)) as document:
-                summaries.append(extract_document_summary(document))
-        except (OSError, fitz.FileDataError, fitz.FileNotFoundError):
-            summaries.append(parse_document_summary(by_source.get(source.id, [])))
-    return summaries

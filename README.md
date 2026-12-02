@@ -1,127 +1,44 @@
-# Generador Lista VIGE (Determinístico, sin IA)
+# Pick List
 
-Aplicación para cargar múltiples facturas PDF, extraer productos con parsing determinístico y exportar listas de pickeo.
+Aplicación de escritorio (macOS y Windows) para cargar facturas PDF, extraer productos con parsing determinístico (sin IA) y exportar listas de pickeo Bodega y Local en PDF. Funciona offline y mantiene los datos en memoria mientras está abierta.
 
 ## Stack
 
-- Frontend: Next.js 16 + React 19 + TypeScript + Tailwind
-- Backend: FastAPI + SQLAlchemy
-- Cola: Celery + Redis
-- Base de datos: PostgreSQL
+- Interfaz: PySide6 (Qt)
 - Extracción PDF: PyMuPDF + pdfplumber
 - Exportación PDF: ReportLab
+- Empaquetado: PyInstaller
 
-## Docker completo (recomendado para cliente en PC local)
+## Estructura
 
-Este proyecto ya está preparado para correr todo junto en Docker:
-
-- `frontend` (Next.js)
-- `backend-api` (FastAPI)
-- `backend-worker` (Celery)
-- `postgres`
-- `redis`
-
-### 1. Configurar variables de entorno
-
-```bash
-cp .env.docker.example .env
+```
+backend/
+  app/desktop/     # Ventana PySide6 (main.py) y casos de uso (application.py)
+  app/services/    # Extracción, clasificación, consolidación y exportación PDF
+  tests/           # Pruebas (pytest + pytest-qt)
+scripts/           # Build y validación PyInstaller (macOS y Windows)
+.github/workflows/ # Builds PyInstaller en GitHub Actions
+docs/              # DESKTOP.md (build y distribución), CANTIDADES.md
 ```
 
-### 2. Levantar todo
+## Desarrollo
 
-```bash
-docker compose up -d --build
+Desde `backend/`:
+
+```sh
+uv sync --locked --no-default-groups --extra desktop --group test --python 3.12.13
+uv run pick-list
 ```
 
-### 3. Acceder
+Pruebas:
 
-- Frontend: `http://localhost:3000`
-- API: `http://localhost:8000`
-- Healthcheck: `http://localhost:8000/healthz`
-
-### 4. Ver logs
-
-```bash
-docker compose logs -f backend-api
-# o
-docker compose logs -f backend-worker
+```sh
+QT_QPA_PLATFORM=offscreen uv run python -m pytest -q
 ```
 
-### 5. Crear usuario autorizado
+## Empaquetado
 
-```bash
-docker compose exec backend-api python scripts/create_user.py \
-  --email admin@empresa.cl \
-  --full-name "Administrador VIGE" \
-  --password "ClaveSegura123"
-```
+- macOS: `./scripts/build-pyinstaller-macos.sh <arm64|x86_64>`
+- Windows x64: workflow `desktop-pyinstaller-windows.yml` (o `scripts/package-pyinstaller-windows.py` en Windows)
 
-## Escalado de cola para lotes grandes
-
-El sistema soporta lotes de hasta `70` PDFs y encola `1 tarea por PDF`.
-
-Para mayor paralelismo, puedes levantar más workers:
-
-```bash
-docker compose up -d --scale backend-worker=2
-```
-
-También puedes ajustar concurrencia por worker en `.env`:
-
-```bash
-CELERY_WORKER_CONCURRENCY=8
-CELERY_MAX_TASKS_PER_CHILD=50
-```
-
-## Rutas frontend
-
-- `/login`: iniciar sesión
-- `/forgot-password`: solicitar recuperación
-- `/reset-password`: cambiar contraseña con token
-- `/`: dashboard protegido
-
-## Desarrollo local sin Docker
-
-### Backend
-
-```bash
-cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .
-cp .env.example .env
-uvicorn app.main:app --reload --port 8000
-```
-
-Worker (otra terminal):
-
-```bash
-cd backend
-source .venv/bin/activate
-celery -A app.celery_app:celery_app worker --loglevel=INFO --concurrency=8
-```
-
-### Frontend
-
-```bash
-cd frontend
-pnpm install
-cp .env.example .env.local
-pnpm dev
-```
-
-## Seguridad aplicada
-
-- Autenticación JWT en endpoints de negocio.
-- Recuperación de contraseña con token hasheado y expiración.
-- CORS y Trusted Hosts configurables.
-- Headers de seguridad en frontend y backend.
-- Validaciones estrictas en `ENVIRONMENT=production`.
-
-## Limpieza completa del entorno Docker
-
-```bash
-docker compose down -v
-```
-
-Esto borra contenedores y volúmenes (incluye datos de PostgreSQL y Redis).
+Requisitos, validación y distribución en [docs/DESKTOP.md](docs/DESKTOP.md). Reglas de cantidades en [docs/CANTIDADES.md](docs/CANTIDADES.md).

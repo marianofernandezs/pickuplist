@@ -1,6 +1,6 @@
 # Pick List Desktop
 
-Pick List Desktop lee PDFs locales, procesa los resultados en memoria y permite exportar las listas Bodega y Local como PDF. La aplicación no inicia FastAPI, no requiere cuenta ni conexión a Internet durante su uso. Los nuevos paquetes macOS incorporan el runtime de Python y las dependencias detectadas por PyInstaller; el procedimiento Nuitka anterior se conserva como referencia.
+Pick List Desktop lee PDFs locales, procesa los resultados en memoria y permite exportar las listas Bodega y Local como PDF. No requiere cuenta ni conexión a Internet durante su uso. Los paquetes se generan con PyInstaller e incorporan el runtime de Python y sus dependencias.
 
 ## Requisitos de desarrollo y compilación
 
@@ -32,7 +32,7 @@ Los datos permanecen en memoria mientras la aplicación está abierta. Los PDFs 
 
 ## Compilar un paquete standalone
 
-El script `scripts/build-desktop.sh` conserva el procedimiento Nuitka anterior como referencia. Los nuevos paquetes macOS usan `scripts/build-pyinstaller-macos.sh` y `scripts/pyinstaller/PickList.spec`, con un runner nativo por arquitectura:
+Los paquetes macOS usan `scripts/build-pyinstaller-macos.sh` y `scripts/pyinstaller/PickList.spec`, con un runner nativo por arquitectura:
 
 ```sh
 # macOS Apple Silicon arm64
@@ -58,7 +58,7 @@ gh workflow run desktop-pyinstaller-windows.yml --ref <rama>
 
 Al terminar el workflow, descargar el artefacto **Pick-List-Windows-x64** desde la ejecución de Actions. Descomprimir el ZIP completo y ejecutar `PickList/PickList.exe`; conservar la carpeta `PickList` entera junto al ejecutable. El paquete es autónomo y el programa funciona sin conexión; se necesita Internet solo para instalar dependencias o descargar el artefacto. Se distribuye como aplicación portable, sin privilegios de administrador ni instalador.
 
-El workflow se ejecuta manualmente en `windows-2022`, sincroniza las dependencias base de aplicación y pruebas desde `backend/uv.lock`, instala PySide6 6.12.0 y el toolchain PyInstaller Windows fijado en `scripts/pyinstaller/requirements-windows.txt`, ejecuta pytest y construye en un directorio único de la ejecución. No instala ni ejecuta Nuitka. El validador inicia el ejecutable con `--smoke-test` y un timeout, sin abrir la ventana ni enviar trabajos a impresoras. El ZIP se publica como artefacto por 14 días; no se crean releases automáticamente.
+El workflow se ejecuta manualmente en `windows-2022`, sincroniza las dependencias base de aplicación y pruebas desde `backend/uv.lock`, instala PySide6 6.12.0 y el toolchain PyInstaller Windows fijado en `scripts/pyinstaller/requirements-windows.txt`, ejecuta pytest y construye en un directorio único de la ejecución. El validador inicia el ejecutable con `--smoke-test` y un timeout, sin abrir la ventana ni enviar trabajos a impresoras. El ZIP se publica como artefacto por 14 días; no se crean releases automáticamente.
 
 Requisitos de uso: Windows 10 u 11 x64 y una impresora instalada para imprimir. No hace falta instalar Python. Una prueba en una máquina Windows limpia debe confirmar que el paquete no requiere un runtime adicional de Visual C++; esto puede depender de las DLL incluidas por las ruedas nativas. No se configuran firma digital, MSI ni instalador en esta fase.
 
@@ -74,28 +74,13 @@ Antes de distribuir, ejecutar estas comprobaciones manuales en Windows real:
 
 GitHub Actions ejecuta pruebas simuladas de impresión y no requiere impresoras. No confirma que el driver real muestre o respete cada opción; la verificación de diálogo, spooler, escala y runtime de Visual C++ queda pendiente de un equipo Windows.
 
-GitHub Actions define jobs independientes en `macos-15` (arm64) y `macos-15-intel` (x86_64). Cada runner crea un entorno limpio, ejecuta la suite offscreen y publica `Pick-List-macOS-arm64.zip` o `Pick-List-macOS-x86_64.zip`. El workflow se inicia manualmente y no compila con Nuitka. Un artefacto Intel de CI acredita el build, pero no sustituye una prueba de ejecución en un Mac Intel real.
+GitHub Actions define jobs independientes en `macos-15` (arm64) y `macos-15-intel` (x86_64). Cada runner crea un entorno limpio, ejecuta la suite offscreen y publica `Pick-List-macOS-arm64.zip` o `Pick-List-macOS-x86_64.zip`. El workflow se inicia manualmente. Un artefacto Intel de CI acredita el build, pero no sustituye una prueba de ejecución en un Mac Intel real.
 
-La configuración funcional de PyInstaller se basó en el bundle probado `dist/diagnostics/pyinstaller-desktop/attempt-03/`; el `.spec` versionado evita las rutas absolutas locales e incorpora un identificador estable `com.picklist.desktop`.
-
-El flujo Nuitka existente puede seguir ejecutándose como referencia:
-
-```sh
-./scripts/build-desktop.sh
-```
-
-El script sincroniza con `uv sync --locked`, usa CPython 3.12.13 y Nuitka standalone, activa el plugin de PySide6 e incluye datos de PyMuPDF, fitz, pdfplumber, pdfminer y ReportLab. Los plugins Qt se recopilan mediante el plugin de PySide6.
-
-- macOS: cada ejecución guarda el bundle `.app`, archivos standalone, `build.log` y el directorio de trabajo aislado bajo `dist/macos/nuitka-low-memory/build-<fecha-pid>/`. Los informes automáticos de fallo quedan en el directorio `work/` de esa ejecución, sin sobrescribir informes previos.
-- Windows: `dist/windows/` contiene el ejecutable sin consola y los archivos standalone necesarios. Distribuir la carpeta completa; no copiar el `.exe` de forma aislada.
-
-La caché compartida de Nuitka usa `dist/.nuitka-cache` por defecto. Puede elegirse otra ruta con `NUITKA_CACHE_DIR`; el script normaliza la ruta, comprueba que se pueda escribir y verifica también el directorio de caché de módulos antes de sincronizar o compilar.
-
-No se deben compartir builds entre sistemas operativos o arquitecturas. No se ejecutan compilaciones cruzadas. El workflow previo de GitHub Actions permanece en `.github/workflows/desktop-build.yml` como referencia de Nuitka/Windows; el workflow nuevo de PyInstaller no lo invoca.
+No se deben compartir builds entre sistemas operativos o arquitecturas. No se ejecutan compilaciones cruzadas.
 
 ## CI y artefactos
 
-`.github/workflows/desktop-pyinstaller-macos.yml` instala uv 0.12.5 y Python 3.12.13 para cada arquitectura, sincroniza dependencias bloqueadas, instala PyInstaller y sus dependencias exactas, ejecuta la suite offscreen y compila/publica un ZIP por runner. `.github/workflows/desktop-build.yml` es el workflow anterior, conservado como referencia.
+`.github/workflows/desktop-pyinstaller-macos.yml` instala uv 0.12.5 y Python 3.12.13 para cada arquitectura, sincroniza dependencias bloqueadas, instala PyInstaller y sus dependencias exactas, ejecuta la suite offscreen y compila/publica un ZIP por runner. `.github/workflows/desktop-pyinstaller-windows.yml` hace lo mismo para Windows x64.
 
 El artefacto CI es una compilación standalone con firma ad hoc; no es una firma Developer ID ni un instalador final. La compilación PyInstaller de macOS todavía debe validarse en los dos runners; el build de Windows requiere ejecutarse en su runner nativo antes de afirmar compatibilidad.
 
@@ -118,4 +103,4 @@ La **compilación** genera el bundle/carpeta standalone descrito arriba. En macO
 
 ## Archivos locales y Git
 
-Versionar `backend/uv.lock`, `backend/pyproject.toml`, `scripts/build-desktop.sh`, `.github/workflows/desktop-build.yml` y esta documentación. Mantener fuera de Git los entornos `.venv`, la caché `backend/.uv-cache`, los productos de compilación `dist/` y los archivos locales de `output/`. Las reglas de ignore no eliminan ni mueven esos archivos.
+Versionar `backend/uv.lock`, `backend/pyproject.toml`, `scripts/`, `.github/workflows/` y esta documentación. Mantener fuera de Git los entornos `.venv`, la caché `backend/.uv-cache`, los productos de compilación `dist/` y los archivos locales de `output/`. Las reglas de ignore no eliminan ni mueven esos archivos.

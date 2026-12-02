@@ -2,18 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.textsplit import wordSplit
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
-from app.services.consolidator import consolidate_products
-from app.services.document_summary import DocumentSummary, collect_document_summaries
-
-if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
+from app.services.document_summary import DocumentSummary
 
 
 def _wrap_summary_text(value: str, width: float) -> list[str]:
@@ -86,22 +81,6 @@ def _draw_document_summary(c: canvas.Canvas, documents: list[DocumentSummary]) -
 
     c.setFont("Helvetica-Bold", 11)
     c.drawString(left, y - 28, f"Total facturas: {len(documents)}")
-
-
-def export_vige_pdf(
-    db: Session,
-    output_path: Path,
-    *,
-    title: str = "Lista VIGE",
-    allowed_presentations: Iterable[str] | None = None,
-    include_document_summary: bool = False,
-) -> Path:
-    products = consolidate_products(db)
-    summaries = collect_document_summaries(db) if include_document_summary else []
-    return export_vige_products(
-        products, output_path, title=title, allowed_presentations=allowed_presentations,
-        document_summaries=summaries, include_document_summary=include_document_summary,
-    )
 
 
 def export_vige_products(
